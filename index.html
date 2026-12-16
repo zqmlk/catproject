@@ -16,16 +16,22 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#241b4d}
 canvas{display:block;width:100vw;height:100vh;height:100dvh;image-rendering:pixelated;cursor:none;touch-action:none}
-#ig{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);line-height:0;cursor:pointer;filter:drop-shadow(0 4px 0 #2b1d3f)}
-#ig canvas{width:100%;height:auto;cursor:pointer}
-#ig:hover,#ig:focus-visible{filter:drop-shadow(0 4px 0 #2b1d3f) brightness(1.12)}
-#ig:focus-visible{outline:3px solid #ffe7a0;outline-offset:4px}
-#ig:active{transform:translate(-50%,3px);filter:drop-shadow(0 1px 0 #2b1d3f)}
+#bar{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+#bar button{padding:0;border:3px solid #2b1d3f;background:#6a449c;box-shadow:0 4px 0 #2b1d3f;line-height:0;cursor:pointer}
+#bar button[aria-pressed=true]{background:#d6507f;outline:2px solid #ffe7a0}
+#bar button:last-child{background:#2f8f83}
+#bar canvas{height:auto;cursor:pointer}
+#pick{position:fixed;left:8px;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:18px;pointer-events:none}
+#pick button{pointer-events:auto;padding:0;border:3px solid #2b1d3f;background:#d6507f;box-shadow:0 4px 0 #2b1d3f;line-height:0;cursor:pointer}
+#pick button:last-child{background:#6a449c}
+#pick canvas{height:auto;cursor:pointer}
+#pick[hidden],#bar button[hidden]{display:none}
 </style>
 </head>
 <body>
-<canvas id="c" role="img" aria-label="A pixel art cat chasing a fish treat under a moonlit sky. Move your pointer or finger to lead the cat."></canvas>
-<a id="ig" href="https://www.instagram.com/zqmlk/" target="_blank" rel="noopener noreferrer" aria-label="Connect with me on Instagram"><canvas width="98" height="17"></canvas></a>
+<canvas id="c" role="img" aria-label="A pixel art cat and Barfi the dog under a moonlit sky. Move your pointer or finger to lead the cat."></canvas>
+<div id="pick"><button type="button"><canvas></canvas></button><button type="button"><canvas></canvas></button></div>
+<div id="bar"><button type="button"><canvas></canvas></button><button type="button"><canvas></canvas></button></div>
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),cx_main=g;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -100,13 +106,6 @@ function text(s,cx,y,size,col,g=cx_main){
   }
 }
 
-const ig=document.getElementById('ig'),ib=ig.firstChild.getContext('2d');
-[['#2b1d3f',1,0,96,17],['#2b1d3f',0,1,98,15],['#d6507f',1,1,96,15],['#ff7fa8',1,1,96,7],
- ['#fff1e0',6,4,9,1],['#fff1e0',6,12,9,1],['#fff1e0',5,5,1,7],['#fff1e0',15,5,1,7],
- ['#fff1e0',9,6,3,1],['#fff1e0',9,10,3,1],['#fff1e0',8,7,1,3],['#fff1e0',12,7,1,3],['#fff1e0',13,6,1,1]
-].forEach(([c,...r])=>{ib.fillStyle=c;ib.fillRect(...r)});
-text('CONNECT WITH ME',57,6,1,'#fff1e0',ib);
-
 let W,H,S,bg,ground,stars=[],clouds=[];
 const rnd=(a,b)=>a+Math.random()*(b-a);
 function disc(x,cx,cy,r,col){
@@ -117,7 +116,6 @@ function build(){
   S=Math.max(2,Math.floor(Math.min(innerWidth,innerHeight)/180));
   W=cv.width=Math.ceil(innerWidth/S);H=cv.height=Math.ceil(innerHeight/S);
   g.imageSmoothingEnabled=false;
-  ig.style.width=98*Math.max(3,S)+'px';
   ground=H-Math.round(H*.16);
   bg=document.createElement('canvas');bg.width=W;bg.height=H;
   const x=bg.getContext('2d');
@@ -145,85 +143,141 @@ function build(){
   clouds=Array.from({length:5},(_,i)=>({x:rnd(0,W),y:Math.round(H*(.12+i*.11)),v:rnd(2,6),r:Math.round(rnd(5,9))}));
 }
 
-const cat={x:0,y:0,face:1};
-const treat={x:0,y:0,on:true,ax:0,ay:0};
-let fx=[],eaten=0,moved=false,lastMove=0,eatTime=-9,now=0;
+PAL.C='#f3d9a4';PAL.E='#a8683f';PAL.R='#e8556d';FONT['!']='22202';
+const legs=[["...KCCKKKKKKKKCCKCCK....","..KWWK.........KWWKK....","..KKK...........KKK....."],["....KCKCCKKKKCCKCCK.....",".....KCWWK..KWWKWWK.....","......KKK....KK.KK......"]];
+const dbody=[
+"..............KKKKK.....",
+".............KCCCCCK....",
+".K..........KEECCCCCK...",
+"KCK.........KEECCKCCCK..",
+"KCK.........KEECCCCWWWKK",
+"KCCK........KEECCCCWWWKK",
+".KCKKKKKKKKKKEEKCCWWWWK.",
+"..KCCCCCCCCCCKKRRKKKPK..",
+"..KCCEECCCCCCCCRYRCK....",
+"..KCEEEECCCCCCCCCCK.....",
+"..KCCEECCCCCCWWWCCK.....",
+"..KCCCCCCWWWWWWCCK......"];
+const dsit=sprite(["....KKKKKKKK","..KKCCCCCCCCKK",".KEEKCCCCCCKEEK","KEEEKCCCCCCKEEEK","KEEEKCKCCKCKEEEK","KEEKCCKCCKCCKEEK","KEEKCCWWWWCCKEEK",".KK.KWWKKWWK.KK","....KWWPPWWK",".....KKPPKK","....KRRRYRRK","...KCCWWWWCCCK..KK","..KCCCWWWWCCCCK.KCK","..KCKCWWWWCKCCKKCK","..KCKCCCCCCKCCKCK","..KWWKKKKKKWWKKK"]);
+const bone=sprite([".KK.....KK.","KWWK...KWWK","KWWWKKKWWWK",".KWWWWWWWK.","KWWWKKKWWWK","KWWK...KWWK",".KK.....KK."]);
+const cat={x:0,y:0,face:1,run,sit,blink,say:2,msg:'',until:0,words:['MEOW!','PURR','HISS!']};
+const dog={x:0,y:0,face:-1,run:legs.map(l=>sprite([...dbody,...l])),sit:dsit,blink:dsit,say:3.5,msg:'',until:0,words:['WOOF!','BHOW BHOW!','BARK!']};
+const treat={x:0,y:0,on:true,ax:0,ay:0},goal={x:0,y:0};
+let pet=null,fight=false,chaser=dog,swapAt=0,fx=[],eaten=0,moved=false,lastMove=0,eatTime=-9,now=0;
+
+const bar=document.getElementById('bar');
+function label(b,s){
+  const c=b.firstChild;c.width=s.length*4+9;c.height=13;
+  const x=c.getContext('2d');text(s,c.width/2,4,1,'#fff1e0',x);
+  c.style.width=c.width*2.5+'px';b.setAttribute('aria-label',s);
+}
+const pick=document.getElementById('pick'),[bc,bd]=pick.children,[sw,bf]=bar.children;
+label(bc,'I AM A CAT PERSON');label(bd,'I AM A DOG PERSON');label(bf,'LAFDA KARA DO');
+function choose(a){
+  if(a&&!fight&&a!==pet)enter(a);
+  pet=a;fight=false;treat.on=true;cv.style.cursor=a?'none':'default';label(bf,'LAFDA KARA DO');
+  pick.hidden=!!a;sw.hidden=!a;
+  if(a)label(sw,'BECOME A '+(a===cat?'DOG':'CAT')+' PERSON');
+}
+bc.onclick=()=>choose(cat);bd.onclick=()=>choose(dog);
+sw.hidden=true;
+sw.onclick=()=>choose(pet===cat?dog:cat);
+bf.onclick=()=>{
+  if(fight){choose(pet);return}
+  for(const a of [cat,dog])if(a!==pet)enter(a);
+  fight=true;pick.hidden=true;cv.style.cursor='default';swapAt=0;label(bf,'BAS KARO');
+};
+// each animal walks in from its own side
+function enter(a){a.x=a===cat?-20:W+20;a.y=ground;a.face=a===cat?1:-1;a.say=now+1.5;a.until=0}
 
 function point(e){
   const r=cv.getBoundingClientRect();
   treat.x=(e.clientX-r.left)*W/r.width;treat.y=(e.clientY-r.top)*H/r.height;
   moved=true;lastMove=now;
 }
-addEventListener('pointermove',point);
-addEventListener('pointerdown',point);
-
-function start(){build();cat.x=W/2;cat.y=ground;treat.x=W*.65;treat.y=H*.55}
+cv.addEventListener('pointermove',point);
+cv.addEventListener('pointerdown',point);
+const newGoal=()=>{goal.x=rnd(16,W-16);goal.y=rnd(H*.45,ground)};
+function start(){build();cat.x=W*.3;dog.x=W*.7;cat.y=dog.y=ground;treat.x=W/2;treat.y=H*.55;newGoal()}
 addEventListener('resize',start);
 start();
+
+function go(a,x,y,speed,dt){
+  const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);
+  if(Math.abs(dx)>2)a.face=dx>0?1:-1;
+  const s=Math.min(d,speed*dt);
+  if(d>.5){a.x+=dx/d*s;a.y+=dy/d*s}
+  a.moving=d>.5;
+}
 
 let prev=performance.now();
 function frame(ms){
   const dt=Math.max(0,Math.min(.05,(ms-prev)/1000));prev=ms;now+=dt;
   g.drawImage(bg,0,0);
-
   for(const s of stars){
     const a=calm?1:Math.sin(now*1.5+s.p);
     g.fillStyle=a>0?'#fff1e0':'#a995d8';g.fillRect(s.x,s.y,1,1);
-    if(a>.92&&!calm){g.fillRect(s.x-1,s.y,3,1);g.fillRect(s.x,s.y-1,1,3)}
   }
   for(const c of clouds){
     if(!calm)c.x=(c.x+c.v*dt)%(W+60);
     const x=Math.round(c.x)-30,r=c.r;
     g.globalAlpha=.55;g.fillStyle='#ffd3e2';
-    g.fillRect(x-r*2,c.y,r*5,4);g.fillRect(x-r,c.y-3,r*2,3);g.fillRect(x,c.y-5,r,2);g.fillRect(x-r,c.y+4,r*3,2);
+    g.fillRect(x-r*2,c.y,r*5,4);g.fillRect(x-r,c.y-3,r*2,3);g.fillRect(x-r,c.y+4,r*3,2);
     g.globalAlpha=1;
   }
 
-  // the cat aims so its mouth lands on the treat
-  let moving=false;
-  if(moved&&treat.on){
-    const tx=treat.x-cat.face*8,ty=treat.y+8;
-    const dx=tx-cat.x,dy=ty-cat.y,d=Math.hypot(dx,dy);
-    if(Math.abs(treat.x-cat.x)>12)cat.face=treat.x>cat.x?1:-1;
-    if(d>3){
-      const step=Math.min(d,(35+Math.min(d,80)*.9)*dt);
-      cat.x+=dx/d*step;cat.y+=dy/d*step;moving=true;
-    }else{
-      treat.on=false;treat.ax=treat.x;treat.ay=treat.y;eaten++;eatTime=now;
-      for(let i=0;i<6;i++)fx.push({x:cat.x+rnd(-12,12),y:cat.y-rnd(8,20),v:rnd(10,22),t:rnd(1,1.8)});
+  cat.moving=dog.moving=false;
+  if(fight){
+    const runner=chaser===cat?dog:cat;
+    if(now>swapAt){chaser=Math.random()<.5?cat:dog;swapAt=now+rnd(4,8);newGoal()}
+    else{
+      if(Math.hypot(goal.x-runner.x,goal.y-runner.y)<4)newGoal();
+      const near=Math.hypot(runner.x-chaser.x,runner.y-chaser.y)<22;
+      go(runner,goal.x,goal.y,near?105:70,dt);
+      go(chaser,runner.x-runner.face*18,runner.y,62,dt);
+    }
+  }else if(pet&&!moved){
+    go(pet,W/2,ground,70,dt);
+  }else if(pet&&treat.on){
+    go(pet,treat.x-pet.face*9,treat.y+8,70,dt);
+    if(Math.hypot(treat.x-pet.face*9-pet.x,treat.y+8-pet.y)<3){
+      pet.moving=false;treat.on=false;treat.ax=treat.x;treat.ay=treat.y;eaten++;eatTime=now;
+      for(let i=0;i<6;i++)fx.push({x:pet.x+rnd(-12,12),y:pet.y-rnd(8,20),v:rnd(10,22),t:rnd(1,1.8)});
     }
   }
-  // a new treat appears once you pull away
   if(!treat.on&&now-eatTime>1&&Math.hypot(treat.x-treat.ax,treat.y-treat.ay)>25)treat.on=true;
 
-  const asleep=!moving&&now-lastMove>7&&now-eatTime>4;
-  const img=moving?run[Math.floor(now*9)%2]:(asleep||now-eatTime<1.5||now%3.5<.15)?blink:sit;
-  const px=Math.round(cat.x),py=Math.round(cat.y);
-  g.fillStyle='rgba(30,16,60,.3)';g.fillRect(px-9,py+1,18,2);
-  g.save();g.translate(px,py);g.scale(moving?cat.face:1,1);
-  g.drawImage(img,-Math.floor(img.width/2),-img.height+1);
-  g.restore();
-
-  if(asleep)for(let i=0;i<3;i++){
-    const t=(now*.5+i/3)%1;
-    text('Z',px+9+t*10,Math.round(py-18-t*16),1,'#d9f6ff');
+  const here=fight?[cat,dog]:pet?[pet]:[];
+  for(const a of [...here].sort((p,q)=>p.y-q.y)){
+    const img=a.moving?a.run[Math.floor(now*9)%2]:now%3.5<.15?a.blink:a.sit;
+    const x=Math.round(a.x),y=Math.round(a.y);
+    g.fillStyle='rgba(30,16,60,.3)';g.fillRect(x-9,y+1,18,2);
+    g.save();g.translate(x,y);g.scale(a.moving?a.face:1,1);
+    g.drawImage(img,-Math.floor(img.width/2),-img.height+1);
+    g.restore();
+    if(a===dog)text('BARFI',x,y+5,1,'#ffe7a0');
+  }
+  for(const a of here){
+    if(now>a.say){a.msg=a.words[Math.floor(Math.random()*a.words.length)];a.until=now+1.4;a.say=now+rnd(2.5,5)}
+    if(now<a.until){
+      const w=a.msg.length*4+5,x=Math.round(Math.max(2,Math.min(W-w-2,a.x-w/2))),y=Math.round(a.y)-34;
+      g.fillStyle='#2b1d3f';g.fillRect(x,y-1,w,13);g.fillRect(x-1,y,w+2,11);
+      g.fillStyle='#fff1e0';g.fillRect(x,y,w,11);
+      const t=Math.round(a.x);g.fillRect(t-2,y+11,4,2);g.fillRect(t-1,y+13,2,2);
+      text(a.msg,x+w/2,y+3,1,'#2b1d3f');
+    }
   }
   fx=fx.filter(h=>(h.t-=dt)>0);
   for(const h of fx){h.y-=h.v*dt;g.drawImage(heart,Math.round(h.x),Math.round(h.y))}
-
-  if(treat.on){
-    const bob=calm?0:Math.round(Math.sin(now*5));
-    const x=Math.round(treat.x)-6,y=Math.round(treat.y)-3+bob;
-    g.drawImage(fish,x,y);
-    if(!calm&&now%.6<.3){g.fillStyle='#ffe7a0';g.fillRect(x+14,y-3,1,3);g.fillRect(x+13,y-2,3,1)}
+  if(!fight&&pet&&treat.on){
+    const t=pet===cat?fish:bone;
+    g.drawImage(t,Math.round(treat.x)-6,Math.round(treat.y)-3+(calm?0:Math.round(Math.sin(now*5))));
   }
-
   const size=W>240?3:2,top=Math.round(H*.07);
   text('MOONLIT',W/2,top,size,'#fff1e0');
   text('SNACK TIME',W/2,top+size*7,size,'#ffc4dd');
-  const hint=!moved?'MOVE TO TEMPT THE CAT':!treat.on?'PULL AWAY FOR MORE':asleep?'WIGGLE TO WAKE':'';
-  text(hint,W/2,top+size*15,1,'#fff1e0');
-  text('TREATS '+eaten,W/2,H-Math.ceil((17*Math.max(3,S)+22)/S)-7,1,'#ffe7a0');
+  text(fight?'LAFDA ON!':!pet?'PICK CAT OR DOG':!moved?'MOVE TO TEMPT THE '+(pet===cat?'CAT':'DOG'):!treat.on?'PULL AWAY FOR MORE':'',W/2,top+size*15,1,'#fff1e0');
+  text('TREATS '+eaten,W/2,H-Math.ceil((bar.offsetHeight+16)/S)-6,1,'#ffe7a0');
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
