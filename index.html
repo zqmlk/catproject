@@ -203,9 +203,16 @@ function start(){build();cat.x=W*.3;dog.x=W*.7;cat.y=dog.y=ground;treat.x=W/2;tr
 addEventListener('resize',start);
 start();
 
-function go(a,x,y,speed,dt){
+// 3 quick treats (under 6s apart) = one size bigger, up to 4 sizes
+const wide=a=>1+(a.fat||0)*.25;
+function feed(a){
+  a.streak=now-a.last<6?(a.streak||0)+1:1;a.last=now;a.slimAt=now+10;
+  if(a.streak%3===0&&(a.fat||0)<4){a.fat=(a.fat||0)+1;a.msg='BURP!';a.until=now+1.4;a.say=now+4}
+}
+function go(a,x,y,speed,dt,keep){
+  speed*=1-(a.fat||0)*.17;
   const dx=x-a.x,dy=y-a.y,d=Math.hypot(dx,dy);
-  if(Math.abs(dx)>2)a.face=dx>0?1:-1;
+  if(!keep&&Math.abs(dx)>2)a.face=dx>0?1:-1;
   const s=Math.min(d,speed*dt);
   if(d>.5){a.x+=dx/d*s;a.y+=dy/d*s}
   a.moving=d>.5;
@@ -240,20 +247,22 @@ function frame(ms){
   }else if(pet&&!moved){
     go(pet,W/2,ground,70,dt);
   }else if(pet&&treat.on){
-    go(pet,treat.x-pet.face*9,treat.y+8,70,dt);
-    if(Math.hypot(treat.x-pet.face*9-pet.x,treat.y+8-pet.y)<3){
-      pet.moving=false;treat.on=false;treat.ax=treat.x;treat.ay=treat.y;eaten++;eatTime=now;
+    if(Math.abs(treat.x-pet.x)>12*wide(pet))pet.face=treat.x>pet.x?1:-1;
+    go(pet,treat.x-pet.face*9*wide(pet),treat.y+8,70,dt,true);
+    if(Math.hypot(treat.x-pet.face*9*wide(pet)-pet.x,treat.y+8-pet.y)<3){
+      pet.moving=false;treat.on=false;treat.ax=treat.x;treat.ay=treat.y;eaten++;eatTime=now;feed(pet);
       for(let i=0;i<6;i++)fx.push({x:pet.x+rnd(-12,12),y:pet.y-rnd(8,20),v:rnd(10,22),t:rnd(1,1.8)});
     }
   }
-  if(!treat.on&&now-eatTime>1&&Math.hypot(treat.x-treat.ax,treat.y-treat.ay)>25)treat.on=true;
+  if(!treat.on&&now-eatTime>.5&&Math.hypot(treat.x-treat.ax,treat.y-treat.ay)>25)treat.on=true;
 
   const here=fight?[cat,dog]:pet?[pet]:[];
   for(const a of [...here].sort((p,q)=>p.y-q.y)){
+    if(a.fat&&now>a.slimAt){a.fat--;a.slimAt=now+6}
     const img=a.moving?a.run[Math.floor(now*9)%2]:now%3.5<.15?a.blink:a.sit;
     const x=Math.round(a.x),y=Math.round(a.y);
-    g.fillStyle='rgba(30,16,60,.3)';g.fillRect(x-9,y+1,18,2);
-    g.save();g.translate(x,y);g.scale(a.moving?a.face:1,1);
+    g.fillStyle='rgba(30,16,60,.3)';g.fillRect(Math.round(x-9*wide(a)),y+1,Math.round(18*wide(a)),2);
+    g.save();g.translate(x,y);g.scale((a.moving?a.face:1)*wide(a),1+(a.fat||0)*.08);
     g.drawImage(img,-Math.floor(img.width/2),-img.height+1);
     g.restore();
     text(a===dog?'BARFI':'ALBEDO',x,y+5,1,'#ffe7a0');
@@ -261,7 +270,7 @@ function frame(ms){
   for(const a of here){
     if(now>a.say){a.msg=a.words[Math.floor(Math.random()*a.words.length)];a.until=now+1.4;a.say=now+rnd(2.5,5)}
     if(now<a.until){
-      const w=a.msg.length*4+5,x=Math.round(Math.max(2,Math.min(W-w-2,a.x-w/2))),y=Math.round(a.y)-34;
+      const w=a.msg.length*4+5,x=Math.round(Math.max(2,Math.min(W-w-2,a.x-w/2))),y=Math.round(a.y)-34-(a.fat||0)*2;
       g.fillStyle='#2b1d3f';g.fillRect(x,y-1,w,13);g.fillRect(x-1,y,w+2,11);
       g.fillStyle='#fff1e0';g.fillRect(x,y,w,11);
       const t=Math.round(a.x);g.fillRect(t-2,y+11,4,2);g.fillRect(t-1,y+13,2,2);
