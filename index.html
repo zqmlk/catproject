@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Moonlit Snack Time</title>
+<meta name="description" content="Lead a pixel cat around a moonlit sky with a fish treat.">
+<meta property="og:title" content="Moonlit Snack Time by Zishan">
+<meta property="og:description" content="Lead a pixel cat around a moonlit sky with a fish treat.">
+<meta property="og:image" content="https://art.zishan.cc/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://art.zishan.cc">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#241b4d}
 canvas{display:block;width:100vw;height:100vh;height:100dvh;image-rendering:pixelated;cursor:none;touch-action:none}
@@ -154,7 +163,7 @@ start();
 
 let prev=performance.now();
 function frame(ms){
-  const dt=Math.min(.05,(ms-prev)/1000);prev=ms;now+=dt;
+  const dt=Math.max(0,Math.min(.05,(ms-prev)/1000));prev=ms;now+=dt;
   g.drawImage(bg,0,0);
 
   for(const s of stars){
