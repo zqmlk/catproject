@@ -256,7 +256,7 @@ function frame(ms){
     g.save();g.translate(x,y);g.scale(a.moving?a.face:1,1);
     g.drawImage(img,-Math.floor(img.width/2),-img.height+1);
     g.restore();
-    if(a===dog)text('BARFI',x,y+5,1,'#ffe7a0');
+    text(a===dog?'BARFI':'ALBEDO',x,y+5,1,'#ffe7a0');
   }
   for(const a of here){
     if(now>a.say){a.msg=a.words[Math.floor(Math.random()*a.words.length)];a.until=now+1.4;a.say=now+rnd(2.5,5)}
