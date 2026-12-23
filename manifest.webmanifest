@@ -1,0 +1,14 @@
+{
+  "name": "Moonlit Snack Time",
+  "short_name": "Moonlit",
+  "description": "A cozy pixel playground with Albedo and Barfi.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#20194c",
+  "theme_color": "#20194c",
+  "icons": [
+    {"src":"./icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"./icon-512.png","type":"image/png","sizes":"512x512"}
+  ]
+}
